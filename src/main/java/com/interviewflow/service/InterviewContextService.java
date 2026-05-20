@@ -5,38 +5,35 @@ import com.alibaba.fastjson2.TypeReference;
 import com.interviewflow.entity.TbInterviewMessage;
 import com.interviewflow.mapper.TbInterviewMessageMapper;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
 
 @Slf4j
 @Service
 public class InterviewContextService {
 
-    private final StringRedisTemplate redisTemplate;
     private final TbInterviewMessageMapper messageMapper;
 
-    private static final long TTL_MINUTES = 30;
+    private static final ConcurrentHashMap<Long, CopyOnWriteArrayList<String>> CONTEXT_CACHE = new ConcurrentHashMap<>();
 
-    public InterviewContextService(StringRedisTemplate redisTemplate, TbInterviewMessageMapper messageMapper) {
-        this.redisTemplate = redisTemplate;
+    public InterviewContextService(TbInterviewMessageMapper messageMapper) {
         this.messageMapper = messageMapper;
     }
 
     public void appendMessage(Long sessionId, String role, String content) {
         String key = buildKey(sessionId);
         Map<String, String> msg = Map.of("role", role, "content", content);
-        redisTemplate.opsForList().rightPush(key, JSON.toJSONString(msg));
-        redisTemplate.expire(key, TTL_MINUTES, TimeUnit.MINUTES);
+        CONTEXT_CACHE.computeIfAbsent(sessionId, k -> new CopyOnWriteArrayList<>())
+                .add(JSON.toJSONString(msg));
     }
 
     public List<Map<String, String>> getContext(Long sessionId) {
-        String key = buildKey(sessionId);
-        List<String> raw = redisTemplate.opsForList().range(key, 0, -1);
+        List<String> raw = CONTEXT_CACHE.get(sessionId);
         if (raw == null) {
             return List.of();
         }
@@ -57,9 +54,8 @@ public class InterviewContextService {
             message.setSequence(i + 1);
             messageMapper.insert(message);
         }
-        String key = buildKey(sessionId);
-        redisTemplate.delete(key);
-        log.info("面试上下文持久化完成并清除Redis缓存: sessionId={}", sessionId);
+        CONTEXT_CACHE.remove(sessionId);
+        log.info("面试上下文持久化完成并清除内存缓存: sessionId={}", sessionId);
     }
 
     private String buildKey(Long sessionId) {

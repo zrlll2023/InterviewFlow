@@ -1,15 +1,9 @@
 package com.interviewflow.config;
 
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.data.redis.connection.RedisConnectionFactory;
-import org.springframework.data.redis.core.StringRedisTemplate;
 
 @Configuration
 public class RedisConfig {
-
-    @Bean
-    public StringRedisTemplate stringRedisTemplate(RedisConnectionFactory connectionFactory) {
-        return new StringRedisTemplate(connectionFactory);
-    }
+    // Redis 已移除，面试上下文改用内存缓存（ConcurrentHashMap）
+    // 自用场景无需外部依赖，简化部署
 }
