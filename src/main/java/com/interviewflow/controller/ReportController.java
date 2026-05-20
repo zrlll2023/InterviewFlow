@@ -32,4 +32,11 @@ public class ReportController {
     public Result<ReportVO> getBySessionId(@PathVariable Long sessionId) {
         return Result.success(reportService.getBySessionId(sessionId));
     }
+
+    @Operation(summary = "删除面试记录")
+    @DeleteMapping("/report/{sessionId}")
+    public Result<Void> deleteReport(@PathVariable Long sessionId) {
+        reportService.deleteReport(sessionId);
+        return Result.success();
+    }
 }

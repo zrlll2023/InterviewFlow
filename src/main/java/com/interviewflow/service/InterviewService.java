@@ -101,7 +101,19 @@ public class InterviewService {
         contextService.appendMessage(session.getId(), "candidate", request.getCandidateAnswer());
 
         List<Map<String, String>> context = contextService.getContext(session.getId());
-        List<Map<String, String>> messages = new ArrayList<>(context);
+        List<Map<String, String>> messages = new ArrayList<>();
+
+        for (Map<String, String> msg : context) {
+            String role = msg.get("role");
+            String content = msg.get("content");
+            String apiRole = switch (role) {
+                case "system" -> "system";
+                case "interviewer" -> "assistant";
+                case "candidate" -> "user";
+                default -> "user";
+            };
+            messages.add(Map.of("role", apiRole, "content", content));
+        }
 
         long questionCount = context.stream()
                 .filter(m -> "interviewer".equals(m.get("role")))
@@ -143,7 +155,19 @@ public class InterviewService {
         contextService.appendMessage(session.getId(), "candidate", request.getCandidateAnswer());
 
         List<Map<String, String>> context = contextService.getContext(session.getId());
-        List<Map<String, String>> messages = new ArrayList<>(context);
+        List<Map<String, String>> messages = new ArrayList<>();
+
+        for (Map<String, String> msg : context) {
+            String role = msg.get("role");
+            String content = msg.get("content");
+            String apiRole = switch (role) {
+                case "system" -> "system";
+                case "interviewer" -> "assistant";
+                case "candidate" -> "user";
+                default -> "user";
+            };
+            messages.add(Map.of("role", apiRole, "content", content));
+        }
 
         long questionCount = context.stream()
                 .filter(m -> "interviewer".equals(m.get("role")))

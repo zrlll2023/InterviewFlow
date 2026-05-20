@@ -73,6 +73,16 @@ public class ReportService {
         }).collect(Collectors.toList());
     }
 
+    public void deleteReport(Long sessionId) {
+        TbInterviewSession session = sessionMapper.selectById(sessionId);
+        if (session == null || !session.getUserId().equals(UserContext.requireUserId())) {
+            throw new BusinessException("面试记录不存在");
+        }
+        reportMapper.delete(new LambdaQueryWrapper<TbInterviewReport>().eq(TbInterviewReport::getSessionId, sessionId));
+        messageMapper.delete(new LambdaQueryWrapper<TbInterviewMessage>().eq(TbInterviewMessage::getSessionId, sessionId));
+        sessionMapper.deleteById(sessionId);
+    }
+
     private ReportVO toVO(TbInterviewReport report) {
         ReportVO vo = new ReportVO();
         vo.setId(report.getId());

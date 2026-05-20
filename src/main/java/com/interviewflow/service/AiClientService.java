@@ -51,6 +51,12 @@ public class AiClientService {
         log.info("AiClientService 初始化完成: chat/stream/test 客户端已就绪");
     }
 
+    private String normalizeUrl(String baseUrl) {
+        if (baseUrl == null) return null;
+        String clean = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+        return clean + "/chat/completions";
+    }
+
     public String chat(List<Map<String, String>> messages) {
         String apiKey = AiConfigHolder.getApiKey();
         String baseUrl = AiConfigHolder.getBaseUrl();
@@ -61,37 +67,42 @@ public class AiClientService {
             throw new BusinessException("请先配置AI服务");
         }
 
-        String useModel = model != null ? model : "deepseek-chat";
-        log.info("AI同步调用: url={}, model={}, 消息数={}", baseUrl + "/chat/completions", useModel, messages.size());
+        String useModel = model != null ? model : "deepseek-v4-flash";
+        String url = normalizeUrl(baseUrl);
+        log.info("AI同步调用: url={}, model={}, 消息数={}", url, useModel, messages.size());
+        log.info("AI请求消息内容: {}", JSON.toJSONString(messages));
 
         JSONObject body = new JSONObject();
         body.put("model", useModel);
         body.put("messages", messages);
         body.put("stream", false);
+        body.put("max_tokens", 2048);
+
+        log.info("AI请求体: {}", body.toJSONString());
 
         Request request = new Request.Builder()
-                .url(baseUrl + "/chat/completions")
+                .url(url)
                 .addHeader("Authorization", "Bearer " + apiKey)
                 .addHeader("Content-Type", "application/json")
                 .post(RequestBody.create(body.toJSONString(), JSON_MEDIA_TYPE))
                 .build();
 
         try (Response response = chatClient.newCall(request).execute()) {
+            String responseStr = response.body() != null ? response.body().string() : "无响应体";
             if (!response.isSuccessful()) {
-                String errorBody = response.body() != null ? response.body().string() : "无响应体";
-                log.error("AI同步调用失败: HTTP {}, 响应={}", response.code(), errorBody);
-                throw new BusinessException("AI服务调用失败: " + response.code());
+                log.error("AI同步调用失败: HTTP {}, model={}, 响应={}", response.code(), useModel, responseStr);
+                throw new BusinessException("AI服务调用失败: HTTP " + response.code() + " - " + responseStr);
             }
-            String responseBody = response.body().string();
-            JSONObject json = JSON.parseObject(responseBody);
+            log.info("AI响应原始内容: {}", responseStr);
+            JSONObject json = JSON.parseObject(responseStr);
             JSONArray choices = json.getJSONArray("choices");
             if (choices != null && !choices.isEmpty()) {
                 String content = choices.getJSONObject(0).getJSONObject("message").getString("content");
                 log.info("AI同步调用成功: 响应长度={}", content != null ? content.length() : 0);
                 return content;
             }
-            log.error("AI同步调用返回异常: choices为空, 完整响应={}", responseBody);
-            throw new BusinessException("AI服务返回异常");
+            log.error("AI同步调用返回异常: choices为空, 完整响应={}", responseStr);
+            throw new BusinessException("AI服务返回异常: " + responseStr);
         } catch (BusinessException e) {
             throw e;
         } catch (Exception e) {
@@ -115,7 +126,8 @@ public class AiClientService {
         }
 
         String useModel = model != null ? model : "deepseek-chat";
-        log.info("AI流式调用: url={}, model={}, 消息数={}", baseUrl + "/chat/completions", useModel, messages.size());
+        String url = normalizeUrl(baseUrl);
+        log.info("AI流式调用: url={}, model={}, 消息数={}", url, useModel, messages.size());
 
         JSONObject body = new JSONObject();
         body.put("model", useModel);
@@ -123,7 +135,7 @@ public class AiClientService {
         body.put("stream", true);
 
         Request request = new Request.Builder()
-                .url(baseUrl + "/chat/completions")
+                .url(url)
                 .addHeader("Authorization", "Bearer " + apiKey)
                 .addHeader("Content-Type", "application/json")
                 .post(RequestBody.create(body.toJSONString(), JSON_MEDIA_TYPE))
@@ -197,7 +209,8 @@ public class AiClientService {
         }
 
         String useModel = model != null ? model : "deepseek-chat";
-        log.info("AI连接测试: url={}, model={}", baseUrl + "/chat/completions", useModel);
+        String url = normalizeUrl(baseUrl);
+        log.info("AI连接测试: url={}, model={}", url, useModel);
 
         JSONObject body = new JSONObject();
         body.put("model", useModel);
@@ -210,7 +223,7 @@ public class AiClientService {
         body.put("max_tokens", 5);
 
         Request request = new Request.Builder()
-                .url(baseUrl + "/chat/completions")
+                .url(url)
                 .addHeader("Authorization", "Bearer " + apiKey)
                 .addHeader("Content-Type", "application/json")
                 .post(RequestBody.create(body.toJSONString(), JSON_MEDIA_TYPE))
