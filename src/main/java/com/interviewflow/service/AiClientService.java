@@ -57,7 +57,7 @@ public class AiClientService {
         return clean + "/chat/completions";
     }
 
-    public String chat(List<Map<String, String>> messages) {
+    public String chat(List<Map<String, String>> messages, int maxTokens) {
         String apiKey = AiConfigHolder.getApiKey();
         String baseUrl = AiConfigHolder.getBaseUrl();
         String model = AiConfigHolder.getModel();
@@ -69,14 +69,14 @@ public class AiClientService {
 
         String useModel = model != null ? model : "deepseek-v4-flash";
         String url = normalizeUrl(baseUrl);
-        log.info("AI同步调用: url={}, model={}, 消息数={}", url, useModel, messages.size());
+        log.info("AI同步调用: url={}, model={}, 消息数={}, maxTokens={}", url, useModel, messages.size(), maxTokens);
         log.info("AI请求消息内容: {}", JSON.toJSONString(messages));
 
         JSONObject body = new JSONObject();
         body.put("model", useModel);
         body.put("messages", messages);
         body.put("stream", false);
-        body.put("max_tokens", 2048);
+        body.put("max_tokens", maxTokens);
 
         log.info("AI请求体: {}", body.toJSONString());
 
@@ -109,6 +109,10 @@ public class AiClientService {
             log.error("AI同步调用异常: url={}, model={}", baseUrl, useModel, e);
             throw new BusinessException("AI服务调用异常: " + e.getMessage());
         }
+    }
+
+    public String chat(List<Map<String, String>> messages) {
+        return chat(messages, 2048);
     }
 
     public void chatStream(List<Map<String, String>> messages, SseEmitter emitter, Consumer<String> onComplete) {
